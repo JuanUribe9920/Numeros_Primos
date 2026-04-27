@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificador de Números Primos</title>
+    <!-- Importamos Tailwind CSS para los estilos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Pequeño ajuste para quitar las flechas del input number en algunos navegadores */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* Animaciones personalizadas para las reacciones del fondo y tarjeta */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+        .animate-shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes bounce-slight {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-10px) scale(1.02); }
+        }
+        .animate-bounce-slight {
+            animation: bounce-slight 0.6s ease-in-out;
+        }
+        .animate-spin-slow {
+            animation: spin 12s linear infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+
+    <!-- Fondo animado con vectores y figuras degradadas -->
+    <div id="bg-canvas" class="absolute inset-0 -z-10 bg-gray-100 transition-colors duration-700">
+        <!-- Figura 1: Círculo degradado -->
+        <div id="shape1" class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-gradient-to-br from-gray-300 to-transparent blur-3xl opacity-70 transition-all duration-700"></div>
+        <!-- Figura 2: Círculo degradado -->
+        <div id="shape2" class="absolute bottom-[-10%] right-[-10%] w-[60vw] h-[60vw] rounded-full bg-gradient-to-tl from-gray-400 to-transparent blur-2xl opacity-60 transition-all duration-700"></div>
+        <!-- Figura 3: Vector poligonal -->
+        <div id="shape3" class="absolute top-[20%] right-[10%] w-[30vw] h-[30vw] bg-gradient-to-tr from-gray-200 to-gray-400 opacity-40 transition-all duration-700" style="clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);"></div>
+    </div>
+
+    <!-- Contenedor Principal de la Tarjeta -->
+    <div id="main-card" class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl w-full max-w-md p-8 text-center transition-transform duration-300 z-10 border border-white/50">
+        
+        <!-- Icono decorativo -->
+        <div class="mx-auto w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mb-6">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+        </div>
+
+        <h1 class="text-2xl font-bold text-slate-800 mb-2">Números Primos</h1>
+        <p class="text-slate-500 mb-6 text-sm">Ingresa un número entero positivo para descubrir si es primo o no.</p>
+
+        <!-- Campo de entrada -->
+        <div class="mb-4">
+            <input 
+                type="number" 
+                id="numberInput" 
+                placeholder="Ej: 7, 15, 97..." 
+                class="w-full px-4 py-3 border-2 border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors text-lg text-center font-medium text-slate-700"
+            >
+        </div>
+
+        <!-- Botón de verificación -->
+        <button 
+            onclick="checkIfPrime()" 
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors shadow-md shadow-indigo-200 mb-6 active:scale-[0.98]"
+        >
+            Verificar Número
+        </button>
+
+        <!-- Contenedor del Resultado -->
+        <div id="resultContainer" class="hidden rounded-lg p-4 transition-all duration-300">
+            <p id="resultText" class="text-lg font-medium"></p>
+            <p id="resultDetails" class="text-sm mt-1 opacity-80"></p>
+        </div>
+    </div>
+
+    <!-- Créditos fijos en la esquina inferior derecha -->
+    <div class="fixed bottom-4 right-4 text-xs font-semibold text-slate-500 bg-white/70 backdrop-blur-sm px-4 py-2 rounded-full shadow-sm border border-slate-200/50 z-50 transition-all hover:bg-white">
+        Elaborado por Juan Uribe asistido por IA
+    </div>
+
+    <!-- Lógica de la aplicación en JavaScript -->
+    <script>
+        // Función para cambiar los estados y animaciones del fondo
+        function setBackgroundState(state) {
+            const bgCanvas = document.getElementById('bg-canvas');
+            const shape1 = document.getElementById('shape1');
+            const shape2 = document.getElementById('shape2');
+            const shape3 = document.getElementById('shape3');
+            const mainCard = document.getElementById('main-card');
+
+            // Reiniciar animaciones de la tarjeta
+            mainCard.classList.remove('animate-shake', 'animate-bounce-slight');
+            // Forzar un reflow para que la animación se pueda reiniciar cada vez que se hace clic
+            void mainCard.offsetWidth;
+
+            // Clases base compartidas
+            bgCanvas.className = 'absolute inset-0 -z-10 transition-colors duration-700';
+            shape1.className = 'absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full blur-3xl opacity-70 transition-all duration-700';
+            shape2.className = 'absolute bottom-[-10%] right-[-10%] w-[60vw] h-[60vw] rounded-full blur-2xl opacity-60 transition-all duration-700';
+            shape3.className = 'absolute top-[20%] right-[10%] w-[30vw] h-[30vw] opacity-40 transition-all duration-700';
+
+            if (state === 'neutral') {
+                // Estado neutro en escala de grises
+                bgCanvas.classList.add('bg-gray-100');
+                shape1.classList.add('bg-gradient-to-br', 'from-gray-300', 'to-transparent');
+                shape2.classList.add('bg-gradient-to-tl', 'from-gray-400', 'to-transparent');
+                shape3.classList.add('bg-gradient-to-tr', 'from-gray-200', 'to-gray-400');
+                shape3.style.clipPath = 'polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)';
+            } else if (state === 'celebration') {
+                // Estado de celebración (Número Primo)
+                bgCanvas.classList.add('bg-indigo-50');
+                shape1.classList.add('bg-gradient-to-br', 'from-yellow-300', 'to-pink-500', 'animate-spin-slow');
+                shape2.classList.add('bg-gradient-to-tl', 'from-cyan-400', 'to-blue-500', 'animate-pulse');
+                shape3.classList.add('bg-gradient-to-tr', 'from-green-400', 'to-emerald-500', 'animate-bounce');
+                // Forma de estrella vectorizada para celebrar
+                shape3.style.clipPath = 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)';
+                mainCard.classList.add('animate-bounce-slight');
+            } else if (state === 'denial') {
+                // Estado de denegación (No Primo)
+                bgCanvas.classList.add('bg-red-50');
+                shape1.classList.add('bg-gradient-to-br', 'from-red-900', 'to-red-600');
+                shape2.classList.add('bg-gradient-to-tl', 'from-red-800', 'to-black');
+                shape3.classList.add('bg-gradient-to-tr', 'from-gray-800', 'to-red-700');
+                // Forma de 'X' vectorizada para denegar
+                shape3.style.clipPath = 'polygon(20% 0%, 0% 20%, 30% 50%, 0% 80%, 20% 100%, 50% 70%, 80% 100%, 100% 80%, 70% 50%, 100% 20%, 80% 0%, 50% 30%)';
+                mainCard.classList.add('animate-shake');
+            }
+        }
+
+        // Permitir que el usuario presione "Enter" para verificar
+        document.getElementById("numberInput").addEventListener("keypress", function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                checkIfPrime();
+            }
+        });
+
+        function checkIfPrime() {
+            const inputElement = document.getElementById('numberInput');
+            const resultContainer = document.getElementById('resultContainer');
+            const resultText = document.getElementById('resultText');
+            const resultDetails = document.getElementById('resultDetails');
+            
+            const inputValue = inputElement.value;
+            
+            // Validación de entrada vacía
+            if (inputValue.trim() === '') {
+                setBackgroundState('neutral');
+                showResult("Por favor, ingresa un número.", "", "warning");
+                return;
+            }
+
+            const num = parseInt(inputValue, 10);
+
+            // Validación de números no válidos o negativos
+            if (isNaN(num) || num < 0) {
+                setBackgroundState('neutral');
+                showResult("Ingresa un número entero positivo.", "", "warning");
+                return;
+            }
+
+            // Casos especiales: 0 y 1 no son primos
+            if (num === 0 || num === 1) {
+                setBackgroundState('denial');
+                showResult(
+                    `El número ${num} no es primo.`, 
+                    "Por definición, los números 0 y 1 no se consideran primos.", 
+                    "error"
+                );
+                return;
+            }
+
+            // Lógica para verificar si es primo
+            let isPrime = true;
+            let firstDivisor = null;
+
+            // Solo necesitamos comprobar hasta la raíz cuadrada del número
+            for (let i = 2; i <= Math.sqrt(num); i++) {
+                if (num % i === 0) {
+                    isPrime = false;
+                    firstDivisor = i;
+                    break;
+                }
+            }
+
+            // Mostrar el resultado final y desencadenar animaciones
+            if (isPrime) {
+                setBackgroundState('celebration');
+                showResult(
+                    `¡El número ${num} ES PRIMO! 🎉`, 
+                    "Solo es divisible por 1 y por sí mismo.", 
+                    "success"
+                );
+            } else {
+                setBackgroundState('denial');
+                showResult(
+                    `El número ${num} NO es primo.`, 
+                    `Es divisible por ${firstDivisor} (además de 1 y ${num}).`, 
+                    "error"
+                );
+            }
+        }
+
+        // Función para manejar la visualización (colores y textos)
+        function showResult(mainText, detailsText, type) {
+            const resultContainer = document.getElementById('resultContainer');
+            const resultText = document.getElementById('resultText');
+            const resultDetails = document.getElementById('resultDetails');
+
+            // Hacemos visible el contenedor
+            resultContainer.classList.remove('hidden');
+            
+            // Actualizamos textos
+            resultText.innerText = mainText;
+            resultDetails.innerText = detailsText;
+
+            // Limpiamos clases de colores anteriores
+            resultContainer.classList.remove('bg-red-50', 'text-red-700', 'bg-green-50', 'text-green-700', 'bg-yellow-50', 'text-yellow-700');
+
+            // Aplicamos nuevos colores según el resultado
+            if (type === 'success') {
+                resultContainer.classList.add('bg-green-50', 'text-green-700');
+            } else if (type === 'error') {
+                resultContainer.classList.add('bg-red-50', 'text-red-700');
+            } else if (type === 'warning') {
+                resultContainer.classList.add('bg-yellow-50', 'text-yellow-700');
+            }
+        }
+    </script>
+</body>
+</html>
